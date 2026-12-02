@@ -1,0 +1,144 @@
+/*
+ * Copyright 2026 The Slivka Authors (see CITATION.cff)
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ *
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+package uk.ac.dundee.compbio.slivkaclient;
+
+import java.io.IOException;
+import java.net.URI;
+import java.util.List;
+import javajs.http.HttpClientFactory;
+
+import org.testng.annotations.AfterMethod;
+import org.testng.annotations.BeforeClass;
+import org.testng.annotations.BeforeMethod;
+import org.testng.annotations.Test;
+
+import static java.lang.String.format;
+import static org.testng.Assert.assertEquals;
+import static org.testng.Assert.fail;
+
+public class SlivkaJobManagementTests
+{
+
+  private SlivkaClient client = null;
+
+  private final HttpClientStub httpClient = new HttpClientStub();
+
+  private static final URI slivkaUrl = URI
+          .create("http://example.org/slivka/");
+
+  private static final String jobId = "frdeQI2PTa6hh4fBsptnXg";
+
+  private HttpClientStub.HttpRequestMock req = null;
+
+  private HttpClientStub.HttpResponseMock rep = null;
+
+  @BeforeClass
+  public void setUpClass()
+  {
+    HttpClientFactory.setDefaultClassName(HttpClientStub.class.getName());
+    client = SlivkaClient.newInstance(slivkaUrl);
+    client.setHttpClient(httpClient);
+  }
+
+  @BeforeMethod
+  public void setUp()
+  {
+    req = new HttpClientStub.HttpRequestMock();
+    rep = new HttpClientStub.HttpResponseMock();
+    rep.setHeader("Content-Type", "application/json");
+    req.setResponse(rep);
+    httpClient.setRequests(List.of(req));
+  }
+
+  @AfterMethod
+  public void tearDown()
+  {
+    try
+    {
+      rep.close();
+    } catch (IOException ioe)
+    {
+      ioe.printStackTrace();
+    }
+  }
+
+  @Test
+  public void testJobStateRequest()
+  {
+    rep.setStatusCode(200);
+    rep.setContentLocation("/response/job-completed-body.json");
+    try
+    {
+      client.fetchJobStatus(jobId);
+    } catch (IOException e)
+    {
+      fail("connection error", e);
+    }
+    assertEquals(req.getMethod(), "GET");
+    assertEquals(req.getUri(),
+            slivkaUrl.resolve(format("api/jobs/%s", jobId)));
+  }
+
+  @Test
+  public void testCompletedState()
+  {
+    rep.setStatusCode(200);
+    rep.setContentLocation("/response/job-completed-body.json");
+    try
+    {
+      var state = client.fetchJobStatus(jobId);
+      assertEquals(state, Job.Status.COMPLETED);
+    } catch (IOException e)
+    {
+      fail("connection error", e);
+    }
+  }
+
+  @Test
+  public void testFailedState()
+  {
+    rep.setStatusCode(200);
+    rep.setContentLocation("/response/job-failed-body.json");
+    try
+    {
+      var state = client.fetchJobStatus(jobId);
+      assertEquals(state, Job.Status.FAILED);
+    } catch (IOException e)
+    {
+      fail("connection error", e);
+    }
+  }
+
+  @Test(enabled = false)
+  public void testJobCancellation()
+  {
+    fail("Not Implemented");
+    rep.setStatusCode(200);
+    // try {
+    // Not currently implemented ?
+    // client.cancel(jobId);
+    // }
+    // catch (IOException e) {
+    // fail("connection error", e);
+    // }
+    assertEquals(req.getUri(),
+            slivkaUrl.resolve(format("api/tasks/%s", jobId)));
+    assertEquals(req.getMethod(), "DELETE");
+  }
+}

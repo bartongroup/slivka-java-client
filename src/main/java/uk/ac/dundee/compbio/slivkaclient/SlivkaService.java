@@ -1,59 +1,174 @@
+/*
+ * Copyright 2026 The Slivka Authors (see CITATION.cff)
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ *
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
 package uk.ac.dundee.compbio.slivkaclient;
 
-import org.apache.http.client.HttpResponseException;
-import org.apache.http.client.methods.CloseableHttpResponse;
-import org.apache.http.client.methods.HttpGet;
-import org.apache.http.util.EntityUtils;
-import org.json.JSONObject;
-
-import java.io.IOException;
 import java.net.URI;
+import java.text.ParsePosition;
+import java.text.SimpleDateFormat;
 import java.util.Collections;
+import java.util.Date;
 import java.util.List;
+import java.util.Map;
 
-public class SlivkaService {
-  private final SlivkaClient client;
-  public final String name;
-  public final String path;
-  public final String label;
-  public final List<String> classifiers;
-  private SlivkaForm form = null;
+public class SlivkaService
+{
+  public static class Preset
+  {
+    public final String id;
 
-  SlivkaService(SlivkaClient client, String name, String label, String path, List<String> classifiers) {
-    this.client = client;
-    this.name = name;
-    this.label = label;
-    this.path = path;
-    this.classifiers = Collections.unmodifiableList(classifiers);
+    public final String name;
+
+    public final String description;
+
+    public final Map<String, Object> values;
+
+    Preset(String id, String name, String description,
+            Map<String, Object> values)
+    {
+      this.id = id;
+      this.name = name;
+      this.description = description;
+      this.values = java.util.Collections.unmodifiableMap(values);
+    }
   }
 
-  public String getName() {
+  public static class Status
+  {
+    public final String statusString;
+
+    public final String message;
+
+    public final Date timestamp;
+
+    Status(String status, String message, String time)
+    {
+      this.statusString = status;
+      this.message = message;
+      var parser = new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss");
+      this.timestamp = parser.parse(time, new ParsePosition(0));
+    }
+  }
+
+  public final URI url;
+
+  public final String id;
+
+  public final String name;
+
+  public final String description;
+
+  public final String author;
+
+  public final String version;
+
+  public final String license;
+
+  public final List<String> classifiers;
+
+  public final List<Parameter> parameters;
+
+  public final List<Preset> presets;
+
+  public final Status status;
+
+  public SlivkaService(URI url, String id, String name, String description,
+          String author, String version, String license,
+          List<String> classifiers, List<Parameter> parameters,
+          List<Preset> presets, Status status)
+  {
+    this.id = id;
+    this.url = url;
+    this.name = name;
+    this.description = description;
+    this.author = author;
+    this.version = version;
+    this.license = license;
+    this.classifiers = Collections.unmodifiableList(classifiers);
+    this.parameters = Collections.unmodifiableList(parameters);
+    this.presets = Collections.unmodifiableList(presets);
+    this.status = status;
+  }
+
+  public URI getUrl()
+  {
+    return url;
+  }
+
+  public String getId()
+  {
+    return id;
+  }
+
+  public String getName()
+  {
     return name;
   }
-  
-  public String getLabel() {
-    return label;
+
+  public String getDescription()
+  {
+    return description;
   }
 
-  public URI getURL() {
-    return client.buildURL(path);
+  public String getAuthor()
+  {
+    return author;
   }
-  
-  public List<String> getClassifiers() {
+
+  public String getVersion()
+  {
+    return version;
+  }
+
+  public String getLicense()
+  {
+    return license;
+  }
+
+  public List<String> getClassifiers()
+  {
     return classifiers;
   }
 
-  public SlivkaForm getForm() throws IOException {
-    if (form == null) {
-      CloseableHttpResponse response = client.httpClient.execute(new HttpGet(getURL()));
-      int statusCode = response.getStatusLine().getStatusCode();
-      if (statusCode == 200) {
-        JSONObject json = new JSONObject(EntityUtils.toString(response.getEntity()));
-        form = JSONFormFactory.getForm(client, json);
-      } else {
-        throw new HttpResponseException(statusCode, "Invalid status code");
+  public List<Parameter> getParameters()
+  {
+    return parameters;
+  }
+
+  public Parameter getParameter(String id)
+  {
+    for (Parameter param : getParameters())
+    {
+      if (param.id.equals(id))
+      {
+        return param;
       }
     }
-    return new SlivkaForm(form);
+    return null;
+  }
+
+  public List<Preset> getPresets()
+  {
+    return presets;
+  }
+
+  public Status getStatus()
+  {
+    return status;
   }
 }

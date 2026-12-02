@@ -1,178 +1,101 @@
-package uk.ac.dundee.compbio.slivkaclient;
+/*
+ * Copyright 2026 The Slivka Authors (see CITATION.cff)
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ *
+ * SPDX-License-Identifier: Apache-2.0
+ */
 
-import org.apache.http.HttpEntity;
-import org.apache.http.client.HttpResponseException;
-import org.apache.http.client.methods.CloseableHttpResponse;
-import org.apache.http.client.methods.HttpGet;
-import org.apache.http.client.methods.HttpPost;
-import org.apache.http.client.utils.URIBuilder;
-import org.apache.http.entity.BufferedHttpEntity;
-import org.apache.http.entity.ContentType;
-import org.apache.http.entity.mime.MultipartEntityBuilder;
-import org.apache.http.impl.client.CloseableHttpClient;
-import org.apache.http.impl.client.HttpClients;
-import org.apache.http.util.EntityUtils;
-import org.json.JSONArray;
-import org.json.JSONObject;
+package uk.ac.dundee.compbio.slivkaclient;
 
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.OutputStream;
 import java.net.URI;
-import java.net.URISyntaxException;
-import java.util.ArrayList;
-import java.util.Collections;
+import java.util.Collection;
 import java.util.List;
+import javajs.http.HttpClient;
 
-public class SlivkaClient {
+public interface SlivkaClient
+{
 
-  private URI slivkaURL;
-  CloseableHttpClient httpClient = HttpClients.createDefault();
+  public static class Version
+  {
+    public final String server, API;
 
-  public SlivkaClient(String host, int port) throws URISyntaxException {
-    slivkaURL = new URIBuilder().setScheme("http").setHost(host).setPort(port).build();
-  }
+    public Version(String server, String API)
+    {
+      this.server = server;
+      this.API = API;
+    }
 
-  public URI getUrl() {
-    return slivkaURL;
-  }
-
-  public URI buildURL(String path) {
-    try {
-      return new URIBuilder(slivkaURL).setPath(path).build();
-    } catch (URISyntaxException e) {
-      throw new RuntimeException(e);
+    @Override
+    public String toString()
+    {
+      return String.format("Version(server=%s, API=%s)", server, API);
     }
   }
 
-  public List<SlivkaService> getServices() throws IOException {
-    CloseableHttpResponse response = httpClient.execute(new HttpGet(buildURL("api/services")));
-    int statusCode = response.getStatusLine().getStatusCode();
-    try {
-      if (statusCode == 200) {
-        ArrayList<SlivkaService> services = new ArrayList<>();
-        JSONObject jsonData = new JSONObject(EntityUtils.toString(response.getEntity()));
-        JSONArray servicesJson = jsonData.getJSONArray("services");
-        for (int i = 0; i < servicesJson.length(); ++i) {
-          JSONObject section = servicesJson.getJSONObject(i);
-          JSONArray classifiersJsonArray = section.getJSONArray("classifiers");
-          ArrayList<String> classifiers = new ArrayList<>(classifiersJsonArray.length());
-          for (Object obj: classifiersJsonArray) {
-            classifiers.add((String) obj);
-          }
-          services.add(new SlivkaService(
-              this,
-              section.getString("name"),
-              section.getString("label"),
-              section.getString("URI"),
-              classifiers
-          ));
-        }
-        return services;
-      } else {
-        throw new HttpResponseException(statusCode, "Invalid status code");
-      }
-    } finally {
-      response.close();
-    }
+  public static SlivkaClient newInstance(HttpClient httpClient, URI url)
+  {
+    return new SlivkaClientImpl(httpClient, url);
   }
 
-  public SlivkaService getService(String name) throws IOException {
-    for (SlivkaService service : getServices()) {
-      if (name.equals(service.getName())) {
-        return service;
-      }
-    }
-    return null;
+  public static SlivkaClient newInstance(URI address)
+  {
+    return new SlivkaClientImpl(address);
   }
 
-  public RemoteFile uploadFile(File input, String mimeType) throws IOException {
-    return uploadFile(input, input.getName(), mimeType);
+  public static SlivkaClient newInstance(String address)
+  {
+    return new SlivkaClientImpl(address);
   }
 
-  public RemoteFile uploadFile(File input, String title, String mimeType) throws IOException {
-    HttpEntity entity = MultipartEntityBuilder.create()
-        .addBinaryBody("file", input, ContentType.create(mimeType), title)
-        .build();
-    return postFileEntity(new BufferedHttpEntity(entity));
+  HttpClient getHttpClient();
+
+  void setHttpClient(HttpClient httpClient);
+
+  URI getUrl();
+
+  URI urlFor(String path);
+
+  Version getVersion() throws IOException;
+
+  List<SlivkaService> getServices() throws IOException;
+
+  SlivkaService getService(String id) throws IOException;
+
+  RemoteFile uploadFile(File file) throws IOException;
+
+  RemoteFile uploadFile(InputStream stream) throws IOException;
+
+  String submitJob(SlivkaService service, RequestValues parameters)
+          throws IOException;
+
+  @Deprecated
+  default Job getJob(String id) throws IOException
+  {
+    return fetchJobInfo(id);
   }
 
-  public RemoteFile uploadFile(InputStream input, String title, String mimeType) throws IOException {
-    HttpEntity entity = MultipartEntityBuilder.create()
-        .addBinaryBody("file", input, ContentType.create(mimeType), title)
-        .build();
-    return postFileEntity(new BufferedHttpEntity(entity));
-  }
+  Job fetchJobInfo(String id) throws IOException;
 
-  private RemoteFile postFileEntity(HttpEntity entity) throws IOException {
-    HttpPost request = new HttpPost(buildURL("api/files"));
-    request.setEntity(entity);
-    CloseableHttpResponse response = httpClient.execute(request);
-    int statusCode = response.getStatusLine().getStatusCode();
-    try {
-      if (statusCode == 201) {
-        JSONObject json = new JSONObject(EntityUtils.toString(response.getEntity()));
-        return new RemoteFile(
-            this,
-            json.getString("uuid"),
-            json.getString("title"),
-            json.getString("label"),
-            json.optString("mimetype"),
-            json.getString("contentURI")
-        );
-      } else {
-        throw new HttpResponseException(statusCode, "Invalid status code");
-      }
-    } finally {
-      response.close();
-    }
-  }
+  Job.Status fetchJobStatus(String id) throws IOException;
 
-  public JobState getJobState(String uuid) throws IOException {
-    URI url = buildURL(String.format("api/tasks/%s", uuid));
-    CloseableHttpResponse response = httpClient.execute(new HttpGet(url));
-    int statusCode = response.getStatusLine().getStatusCode();
-    try {
-      if (statusCode == 200) {
-        JSONObject json = new JSONObject(EntityUtils.toString(response.getEntity()));
-        return JobState.valueOf(json.getString("status").toUpperCase());
-      } else {
-        throw new HttpResponseException(statusCode, "Invalid server response");
-      }
-    } finally {
-      response.close();
-    }
-  }
+  Collection<RemoteFile> fetchFilesList(String id) throws IOException;
 
-  public List<RemoteFile> getJobResults(String uuid) throws IOException {
-    URI url = buildURL(String.format("api/tasks/%s/files", uuid));
-    CloseableHttpResponse response = httpClient.execute(new HttpGet(url));
-    int statusCode = response.getStatusLine().getStatusCode();
-    try {
-      if (statusCode == 200) {
-        List<RemoteFile> files = new ArrayList<>();
-        JSONObject json = new JSONObject(EntityUtils.toString(response.getEntity()));
-        for (Object obj : json.getJSONArray("files")) {
-          JSONObject fileJSON = (JSONObject) obj;
-          files.add(new RemoteFile(
-              this,
-              fileJSON.getString("uuid"),
-              fileJSON.getString("title"),
-              fileJSON.getString("label"),
-              fileJSON.optString("mimetype"),
-              fileJSON.getString("contentURI")
-          ));
-        }
-        return files;
-      } 
-      else if (statusCode == 404) {
-    	  return Collections.emptyList();
-      }
-      else {
-        throw new HttpResponseException(statusCode, "Invalid server response");
-      }
-    } finally {
-      response.close();
-    }
-  }
+  void writeFileTo(RemoteFile file, OutputStream out) throws IOException;
+
+  InputStream getFileStream(RemoteFile file) throws IOException;
 }
