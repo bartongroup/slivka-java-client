@@ -54,7 +54,7 @@ swingjs {
 
 	mainClass = "uk.ac.dundee.compbio.slivkaclient.SlivkaClientImpl"
 
-	archiveFileName = "slivka-javajs-client-site.tar.gz"
+	archiveFileName = "slivka-client-site"
 
 	// Use the rootProject property CHROME as the Chrome executable if it has been set,
 	// otherwise we will be downloading one.
