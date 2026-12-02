@@ -1,0 +1,8 @@
+This is slivka-java-client - a Java (and SwingJS) library that allows discovery and use of
+executable-as-a-service endpoints published with the slivka framework.
+
+For more information see https://wwww.compbio.dundee.ac.uk/slivka and these projects:
+
+- https://github.com/bartongroup/slivka
+- https://github.com/bartongroup/slivka-bio
+
