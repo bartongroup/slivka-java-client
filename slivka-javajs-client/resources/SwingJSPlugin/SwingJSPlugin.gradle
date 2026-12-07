@@ -1320,22 +1320,19 @@ class SwingJSPlugin implements Plugin<Project> {
       dependsOn("buildSite")
     }
 
-	tasks.register("jsLibZip",Zip) {
-		description = "Create a .zip for just the transpiled classes"
-		group = "swingjs"
-  
-		from(tasks.named("buildSite").get().outputs)
-		into("site") // this is inside the tar file
-		
-		includeEmptyDirs(false)
-		
-		archiveFileName = swingjs.archiveFileName.get()+".zip"
-		destinationDirectory = project.file("${j2sBuildDir}/zip")
-		include("**/uk/ac/dundee/compbio/slivkaclient/**")
-		include("**/javajs/http/**")
-		dependsOn("buildSite")
-  
-	}
+    tasks.register("jsLibZip",Zip) {
+      description = "Create a .zip for just the transpiled classes"
+      group = "swingjs"
+      from(tasks.named("buildSite").get().outputs)
+
+      includeEmptyDirs(false)
+
+      archiveFileName = swingjs.archiveFileName.get()+".zip"
+      destinationDirectory = project.file("${j2sBuildDir}/zip")
+      include("**/uk/ac/dundee/compbio/slivkaclient/**")
+      include("**/javajs/http/**")
+      dependsOn("buildSite")
+    }
 
     tasks.register("copyStderrLaunchTestFile", Copy) {
       group = "swingjs-chrometest"
