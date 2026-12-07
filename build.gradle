@@ -52,7 +52,7 @@ dependencies {
 }
 
 group = 'uk.ac.dundee.compbio'
-version = '0.8.5b9'
+version = '0.8.5b9-1'
 description = 'A Java Client for Slivka Services'
 java.sourceCompatibility = JavaVersion.VERSION_11
 
